@@ -2,11 +2,12 @@
 
 ROS 2 Jazzy workspace for Mirai, the hoverboard-motor robot that carries the
 [MIRAI](https://github.com/Skyresist/MIRAI) voice assistant around BINUS ASO.
-It maps the building with slam_toolbox, localizes with AMCL, drives with Nav2,
-and takes "bring me to the cafe" requests from the kiosk over HTTP.
+It runs on a Raspberry Pi: it maps the building with slam_toolbox, localizes
+with AMCL, drives with Nav2, and takes "bring me to the cafe" requests from the
+Jetson that runs the MIRAI voice assistant.
 
 ```
- kiosk (MIRAI LLM) ──HTTP :8765──► nav_bridge ──► Nav2 ──► /cmd_vel
+ Jetson (MIRAI LLM) ──link──► nav_bridge ──► Nav2 ──► /cmd_vel
                                                             │
  RPLIDAR ─► sllidar_ros2 ─► scan_mask ─► /scan              ▼
                                                         base_node ◄─USB serial─► Arduino Uno
@@ -21,7 +22,8 @@ and takes "bring me to the cafe" requests from the kiosk over HTTP.
 | Controller | Arduino Uno (`firmware/`), closed-loop RPM, stall/overspeed/deadman faults |
 | IMU | MPU6050 gyro on the Uno, mounted flat, fused by robot_localization EKF |
 | Lidar | Slamtec RPLIDAR, `Sensitivity` mode, 115200 baud |
-| Computer | aarch64 Ubuntu 24.04, hostname `miraimirai` |
+| Computer | Raspberry Pi, aarch64 Ubuntu 24.04, hostname `miraimirai` |
+| Voice | NVIDIA Jetson running [MIRAI](https://github.com/Skyresist/MIRAI) |
 
 ## Repository layout
 
@@ -71,13 +73,16 @@ cd firmware && pio run
 | `ros2 launch mirai_bringup explore.launch.py` | frontier auto-mapping |
 | `ros2 run mirai_base goto <point>` | drive to a standby point (A–G, home) |
 | `ros2 run mirai_base patrol` | loop through the standby points |
-| `ros2 run mirai_base nav_bridge` | HTTP API for the kiosk on port 8765 |
+| `ros2 run mirai_base nav_bridge` | command API for the Jetson on port 8765 |
 | `ros2 launch mirai_gazebo sim_nav.launch.py` | full Nav2 stack in Gazebo (laptop) |
 
 On the robot, navigation normally runs as the `mirai-nav` systemd user service
 and starts at boot.
 
 ### nav_bridge API
+
+Today nav_bridge is an HTTP server on port 8765. The Pi ⇄ Jetson link is
+moving to serial; until then the Jetson reaches it over the network.
 
 ```bash
 curl -s localhost:8765/status
