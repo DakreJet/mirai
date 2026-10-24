@@ -5,9 +5,11 @@ import os
 import signal
 import subprocess
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import rclpy
+import serial
 import yaml
 from action_msgs.msg import GoalStatus
 from action_msgs.srv import CancelGoal
@@ -44,13 +46,17 @@ def load_places(path, points):
 class NavBridge(Node):
     def __init__(self):
         super().__init__('nav_bridge')
-        self.declare_parameter('host', '0.0.0.0')
+        self.declare_parameter('link_port', '/dev/serial0')
+        self.declare_parameter('link_baud', 115200)
+        self.declare_parameter('host', '127.0.0.1')
         self.declare_parameter('port', 8765)
         self.declare_parameter('points_file', POINTS_FILE)
         self.declare_parameter('places_file', PLACES_FILE)
         self.declare_parameter('home_point', 'home')
         self.declare_parameter('patrol_start_delay', 3.0)
         g = self.get_parameter
+        self.link_port = str(g('link_port').value)
+        self.link_baud = int(g('link_baud').value)
         self.host = str(g('host').value)
         self.port = int(g('port').value)
         self.points_file = str(g('points_file').value)
@@ -195,6 +201,48 @@ class NavBridge(Node):
         points = load_points(self.points_file)
         return 200, {name: p is not None for name, p in load_places(self.places_file, points).items()}
 
+    def run(self, line):
+        word, _, rest = line.strip().partition(' ')
+        word = word.upper()
+        queries = {'STATUS': self.status, 'PLACES': self.places}
+        commands = {'HOME': self.home, 'PATROL': self.start_patrol, 'STOP': self.stop}
+        if word == 'GOTO':
+            if not rest.strip():
+                return 400, {'error': 'no_place'}
+            command = lambda: self.goto(rest)
+        elif word in commands or word in queries:
+            command = commands.get(word) or queries[word]
+        else:
+            return 400, {'error': 'bad_command'}
+        try:
+            if word in queries:
+                return command()
+            with self.command_lock:
+                return command()
+        except Exception as error:
+            self.get_logger().error(f'bridge oops: {error}')
+            return 500, {'error': 'bridge_error'}
+
+
+def serve_link(bridge):
+    lost = False
+    while rclpy.ok():
+        try:
+            with serial.Serial(bridge.link_port, bridge.link_baud, timeout=1.0, write_timeout=2.0) as link:
+                bridge.get_logger().info(f'link open on {bridge.link_port}')
+                lost = False
+                while rclpy.ok():
+                    line = link.readline().decode(errors='replace').strip()
+                    if not line or line.startswith('#'):
+                        continue
+                    code, body = bridge.run(line)
+                    link.write(f'{code} {json.dumps(body)}\n'.encode())
+        except (serial.SerialException, OSError) as error:
+            if not lost:
+                bridge.get_logger().warn(f'no jetson link: {error}')
+                lost = True
+            time.sleep(2.0)
+
 
 def make_handler(bridge):
     class Handler(BaseHTTPRequestHandler):
@@ -207,10 +255,9 @@ def make_handler(bridge):
             self.wfile.write(data)
 
         def do_GET(self):
-            routes = {'/status': bridge.status, '/places': bridge.places}
-            if self.path not in routes:
+            if self.path not in ('/status', '/places'):
                 return self.reply(404, {'error': 'no_route'})
-            self.reply(*routes[self.path]())
+            self.reply(*bridge.run(self.path[1:]))
 
         def do_POST(self):
             length = int(self.headers.get('Content-Length') or 0)
@@ -218,23 +265,16 @@ def make_handler(bridge):
                 body = json.loads(self.rfile.read(length) or b'{}') if length else {}
             except ValueError:
                 return self.reply(400, {'error': 'bad_json'})
-            routes = {'/home': bridge.home, '/patrol': bridge.start_patrol, '/stop': bridge.stop}
             if self.path == '/goto':
                 place = body.get('place') if isinstance(body, dict) else None
                 if not isinstance(place, str) or not place.strip():
                     return self.reply(400, {'error': 'no_place'})
-                command = lambda: bridge.goto(place)
-            elif self.path in routes:
-                command = routes[self.path]
+                line = f'GOTO {place}'
+            elif self.path in ('/home', '/patrol', '/stop'):
+                line = self.path[1:]
             else:
                 return self.reply(404, {'error': 'no_route'})
-            try:
-                with bridge.command_lock:
-                    code, reply = command()
-                self.reply(code, reply)
-            except Exception as error:
-                bridge.get_logger().error(f'bridge oops: {error}')
-                self.reply(500, {'error': 'bridge_error'})
+            self.reply(*bridge.run(line))
 
         def log_message(self, *_):
             pass
@@ -245,15 +285,20 @@ def make_handler(bridge):
 def main():
     rclpy.init()
     node = NavBridge()
-    server = ThreadingHTTPServer((node.host, node.port), make_handler(node))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    node.get_logger().info(f'bridge up on {node.port}')
+    server = None
+    if node.link_port:
+        threading.Thread(target=serve_link, args=(node,), daemon=True).start()
+    if node.port:
+        server = ThreadingHTTPServer((node.host, node.port), make_handler(node))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        node.get_logger().info(f'bridge up on {node.port}')
     try:
         rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
-        server.shutdown()
+        if server:
+            server.shutdown()
         node.stop_patrol()
         node.destroy_node()
         rclpy.try_shutdown()

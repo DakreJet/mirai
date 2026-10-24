@@ -7,7 +7,7 @@ with AMCL, drives with Nav2, and takes "bring me to the cafe" requests from the
 Jetson that runs the MIRAI voice assistant.
 
 ```
- Jetson (MIRAI LLM) ──link──► nav_bridge ──► Nav2 ──► /cmd_vel
+ Jetson (MIRAI LLM) ──UART──► nav_bridge ──► Nav2 ──► /cmd_vel
                                                             │
  RPLIDAR ─► sllidar_ros2 ─► scan_mask ─► /scan              ▼
                                                         base_node ◄─USB serial─► Arduino Uno
@@ -73,20 +73,53 @@ cd firmware && pio run
 | `ros2 launch mirai_bringup explore.launch.py` | frontier auto-mapping |
 | `ros2 run mirai_base goto <point>` | drive to a standby point (A–G, home) |
 | `ros2 run mirai_base patrol` | loop through the standby points |
-| `ros2 run mirai_base nav_bridge` | command API for the Jetson on port 8765 |
+| `ros2 run mirai_base nav_bridge` | serial command link to the Jetson (`/dev/serial0`) |
 | `ros2 launch mirai_gazebo sim_nav.launch.py` | full Nav2 stack in Gazebo (laptop) |
 
 On the robot, navigation normally runs as the `mirai-nav` systemd user service
 and starts at boot.
 
-### nav_bridge API
+### Pi ⇄ Jetson link (nav_bridge)
 
-Today nav_bridge is an HTTP server on port 8765. The Pi ⇄ Jetson link is
-moving to serial; until then the Jetson reaches it over the network.
+The Jetson sends one text line per command over a 3.3 V UART, 115200 baud;
+the Pi answers each with one line, `<code> <json>`.
+
+| Jetson sends | Pi answers (example) |
+|---|---|
+| `GOTO cafe` | `200 {"ok": true, "action": "goto", "place": "cafe"}` |
+| `HOME` | `200 {"ok": true, "action": "home", "place": "home"}` |
+| `PATROL` | `200 {"ok": true, "action": "patrol"}` |
+| `STOP` | `200 {"ok": true, "action": "stop", "canceled": true}` |
+| `STATUS` | `200 {"nav": true, "mode": "goto", "target": "cafe", "result": null}` |
+| `PLACES` | `200 {"cafe": true, "marketing": false, ...}` |
+
+Errors: `404 unknown_place` / `404 no_spot` (place has no coordinates yet),
+`503 nav_down`, `502 goal_rejected`, `400 bad_command` / `400 no_place`.
+Lines starting with `#` are ignored.
+
+Wiring (Raspberry Pi 40-pin ⇄ Jetson 40-pin):
+
+| Pi | Jetson |
+|---|---|
+| pin 8 (TXD) | pin 10 (RXD) |
+| pin 10 (RXD) | pin 8 (TXD) |
+| pin 6 (GND) | pin 6 (GND) |
+
+Pi port: `link_port` parameter, default `/dev/serial0`. Jetson port:
+`MIRAI_NAV_PORT` in MIRAI, default `/dev/ttyTHS1`. The serial console must be
+off on the Pi's UART, and both users need the `dialout` group.
+
+Try the link by hand from the Jetson:
+
+```bash
+python3 -m serial.tools.miniterm /dev/ttyTHS1 115200
+```
+
+For checks on the Pi itself, nav_bridge also answers HTTP on `127.0.0.1:8765`
+(not reachable over WiFi):
 
 ```bash
 curl -s localhost:8765/status
-curl -s localhost:8765/places
 curl -s -X POST localhost:8765/goto -d '{"place":"cafe"}'
 curl -s -X POST localhost:8765/stop
 ```
