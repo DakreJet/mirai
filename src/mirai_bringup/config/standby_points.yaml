@@ -1,0 +1,9 @@
+points:
+  home: {x:  -6.02, y:   3.68, yaw:  169, note: "start, same as B"}
+  B:    {x:  -6.02, y:   3.68, yaw:  169, note: "by the box, Mirai spawn"}
+  A:    {x:  -5.62, y:   1.72, yaw:  -90, note: "in front of chair room"}
+  C:    {x: -15.62, y:   7.68, yaw: -101, note: "below the circles the Base"}
+  D:    {x: -26.43, y:   7.28, yaw: -150, note: "Coffee shop"}
+  E:    {x: -21.98, y:  -3.00, yaw:  -89, note: "by the glass wall, lobby"}
+  F:    {x:  -6.27, y:  -4.75, yaw:  -61, note: "new 1, facing the chair room"}
+  G:    {x:   0.16, y:  -0.08, yaw:  -86, note: "new 2, facing the chair room"}

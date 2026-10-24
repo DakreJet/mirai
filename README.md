@@ -1,0 +1,117 @@
+# Mirai — campus robot base
+
+ROS 2 Jazzy workspace for Mirai, the hoverboard-motor robot that carries the
+[MIRAI](https://github.com/Skyresist/MIRAI) voice assistant around BINUS ASO.
+It maps the building with slam_toolbox, localizes with AMCL, drives with Nav2,
+and takes "bring me to the cafe" requests from the kiosk over HTTP.
+
+```
+ kiosk (MIRAI LLM) ──HTTP :8765──► nav_bridge ──► Nav2 ──► /cmd_vel
+                                                            │
+ RPLIDAR ─► sllidar_ros2 ─► scan_mask ─► /scan              ▼
+                                                        base_node ◄─USB serial─► Arduino Uno
+ MPU6050 gyro + hall sensors ─────────────────────────► (firmware/)  ─► hoverboard controllers
+```
+
+## Hardware
+
+| Part | Detail |
+|---|---|
+| Drive | 2 hoverboard hub motors, 165 mm wheels, 435 mm track, 90 hall counts/rev |
+| Controller | Arduino Uno (`firmware/`), closed-loop RPM, stall/overspeed/deadman faults |
+| IMU | MPU6050 gyro on the Uno, mounted flat, fused by robot_localization EKF |
+| Lidar | Slamtec RPLIDAR, `Sensitivity` mode, 115200 baud |
+| Computer | aarch64 Ubuntu 24.04, hostname `miraimirai` |
+
+## Repository layout
+
+```
+src/
+  mirai_base/         base_node (serial bridge, odom, IMU), scan_mask, goto, patrol,
+                      explore, nav_bridge, costmap_reset, pose_logger
+  mirai_bringup/      launch files, Nav2 / EKF / slam_toolbox params, behavior trees,
+                      maps (mirai_map + keepout no-go mask), standby points, places
+  mirai_description/  URDF and RViz config
+  mirai_gazebo/       Gazebo Harmonic sim on the real map (see its README)
+  sllidar_ros2/       Slamtec lidar driver (git submodule, upstream, unmodified)
+firmware/             PlatformIO project for the Arduino Uno
+```
+
+## Get the code
+
+```bash
+git clone --recurse-submodules git@github.com:DakreJet/mirai.git ~/mirai_ws
+```
+
+Already cloned without the submodule: `git submodule update --init`.
+
+## Build
+
+```bash
+cd ~/mirai_ws
+rosdep install --from-paths src --ignore-src -y
+colcon build
+source install/setup.bash
+```
+
+Firmware (on a machine with PlatformIO):
+
+```bash
+cd firmware && pio run
+```
+
+## Run
+
+| Command | What it does |
+|---|---|
+| `ros2 launch mirai_bringup robot.launch.py` | base + lidar + EKF only |
+| `ros2 launch mirai_bringup mapping.launch.py` | make a new map |
+| `ros2 launch mirai_bringup navigation.launch.py` | AMCL + Nav2 on `mirai_map` |
+| `ros2 launch mirai_bringup slam_nav.launch.py` | map and navigate together |
+| `ros2 launch mirai_bringup explore.launch.py` | frontier auto-mapping |
+| `ros2 run mirai_base goto <point>` | drive to a standby point (A–G, home) |
+| `ros2 run mirai_base patrol` | loop through the standby points |
+| `ros2 run mirai_base nav_bridge` | HTTP API for the kiosk on port 8765 |
+| `ros2 launch mirai_gazebo sim_nav.launch.py` | full Nav2 stack in Gazebo (laptop) |
+
+On the robot, navigation normally runs as the `mirai-nav` systemd user service
+and starts at boot.
+
+### nav_bridge API
+
+```bash
+curl -s localhost:8765/status
+curl -s localhost:8765/places
+curl -s -X POST localhost:8765/goto -d '{"place":"cafe"}'
+curl -s -X POST localhost:8765/stop
+```
+
+Places are defined in `mirai_bringup/config/places.yaml` and point at
+standby points in `standby_points.yaml`. An empty `{}` means that place has no
+spot yet.
+
+## Serial protocol (Uno ⇄ base_node, 115200 baud)
+
+| Line | Meaning |
+|---|---|
+| `V <l_rpm> <r_rpm>` | closed-loop wheel speed |
+| `P <l_pwm> <r_pwm>` | open-loop PWM |
+| `S` | stop |
+| `Z` | zero ticks, clear faults |
+| `D <ms>` | deadman timeout |
+| `E` | diagnostics |
+| `T <ticks_l> <ticks_r> <rpm_l> <rpm_r> <pwm_l> <pwm_r> <flags> <gyro_dps> <heading_deg>` | telemetry from the Uno |
+| `# <text>` | log text from the Uno |
+
+Flags: 1/2 L/R stalled, 4 braking, 8 deadman, 16/32 L/R hall-direction fault,
+64/128 L/R stall fault, 256 gyro ok, 512/1024 L/R overspeed fault.
+
+## Tuning at a glance
+
+- Nav2 speed 0.35 m/s, rotation 0.67 rad/s (base_node limits 0.8 m/s, 1.0 rad/s)
+- Regulated Pure Pursuit controller, NavFn planner, keepout filter for no-go zones
+- Map: 0.05 m/cell, origin (-34.10, -26.05)
+
+## License
+
+MIT, see [LICENSE](LICENSE). `src/sllidar_ros2` keeps Slamtec's own license.
