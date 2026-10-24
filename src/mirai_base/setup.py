@@ -26,6 +26,7 @@ setup(
             'goto = mirai_base.goto:main',
             'patrol = mirai_base.patrol:main',
             'nav_bridge = mirai_base.nav_bridge:main',
+            'visitor_finder = mirai_base.visitor_finder:main',
         ],
     },
 )
