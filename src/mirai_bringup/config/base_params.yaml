@@ -1,0 +1,41 @@
+mirai_base:
+  ros__parameters:
+
+    port: "/dev/serial/by-id/usb-1a86_USB2.0-Serial-if00-port0"
+    baud: 115200
+
+    counts_per_rev: 90.0
+    wheel_diameter: 0.165
+    wheel_separation: 0.435
+
+    max_linear_vel: 0.8
+    max_angular_vel: 1.0
+    max_wheel_rpm: 500.0
+
+    min_wheel_rpm: 0.0
+
+    cmd_vel_topic: "cmd_vel"
+    cmd_timeout: 0.6
+    heartbeat_period: 0.1
+    firmware_deadman_ms: 1000
+
+    odom_frame: "odom"
+    base_frame: "base_footprint"
+
+    publish_tf: false
+    publish_joint_states: true
+
+    publish_imu: true
+    imu_topic: "imu/data"
+    imu_frame: "imu_link"
+
+    imu_angular_variance: 0.0004
+
+    imu_yaw_variance: 1.0
+
+    odom_rate: 50.0
+    max_dt: 0.25
+
+    auto_clear_faults: true
+
+    debug_serial: false

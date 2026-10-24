@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>mirai_bringup</name>
+  <version>1.0.0</version>
+  <description>Launch files and configuration for bringing up the Mirai robot.</description>
+  <maintainer email="you@example.com">Mirai</maintainer>
+  <license>MIT</license>
+
+  <exec_depend>mirai_base</exec_depend>
+  <exec_depend>mirai_description</exec_depend>
+  <exec_depend>sllidar_ros2</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>robot_localization</exec_depend>
+  <exec_depend>slam_toolbox</exec_depend>
+  <exec_depend>nav2_bringup</exec_depend>
+  <exec_depend>teleop_twist_keyboard</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
