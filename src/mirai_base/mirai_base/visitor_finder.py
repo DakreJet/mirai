@@ -57,7 +57,7 @@ class VisitorFinder(Node):
         self.declare_parameter('scan_topic', 'scan')
         self.declare_parameter('base_frame', 'base_link')
         self.declare_parameter('map_frame', 'map')
-        self.declare_parameter('cam_x', 0.0)
+        self.declare_parameter('cam_x', 0.052)
         self.declare_parameter('cam_y', 0.0)
         self.declare_parameter('cam_yaw_deg', 0.0)
         self.declare_parameter('window_deg', 6.0)
