@@ -106,10 +106,10 @@ controller_server:
       min_lookahead_dist: 0.3
       max_lookahead_dist: 0.9
       lookahead_time: 1.5
-      rotate_to_heading_angular_vel: 0.67
+      rotate_to_heading_angular_vel: 1.0
       transform_tolerance: 0.2
       use_velocity_scaled_lookahead_dist: false
-      min_approach_linear_velocity: 0.08
+      min_approach_linear_velocity: 0.20
       approach_velocity_scaling_dist: 0.6
       use_collision_detection: true
       max_allowed_time_to_collision_up_to_carrot: 1.0
@@ -291,8 +291,8 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: False
     feedback: "OPEN_LOOP"
-    max_velocity: [0.35, 0.0, 0.67]
-    min_velocity: [-0.35, 0.0, -0.67]
+    max_velocity: [0.35, 0.0, 1.0]
+    min_velocity: [-0.35, 0.0, -1.0]
     max_accel: [1.0, 0.0, 1.2]
     max_decel: [-1.0, 0.0, -1.2]
     odom_topic: "odom"

@@ -12,7 +12,7 @@ mirai_base:
     max_angular_vel: 1.0
     max_wheel_rpm: 500.0
 
-    min_wheel_rpm: 0.0
+    min_wheel_rpm: 25.0
 
     cmd_vel_topic: "cmd_vel"
     cmd_timeout: 0.6
