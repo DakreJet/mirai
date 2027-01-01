@@ -150,6 +150,12 @@ Flags: 1/2 L/R stalled, 4 braking, 8 deadman, 16/32 L/R hall-direction fault,
 - Regulated Pure Pursuit controller, NavFn planner, keepout filter for no-go zones
 - Map: 0.05 m/cell
 
+## Other folders
+
+- `miraiCV/`: camera Pi code (people, faces, lanyard). `lanyard.pt` is the trained lanyard model. Packages are in `requirements.txt`; `yolo26n.pt` is the stock Ultralytics model and is not included. Training images: [ID-Cards Segmentation](https://universe.roboflow.com/id-card-detection/id-cards-segmentation/dataset/1) (CC BY 4.0).
+- `mirai_llm/`: patch with the greet and follow voice commands. It applies on top of branch `pleaseskyplease` (73c77d0) of [Skyresist/MIRAI](https://github.com/Skyresist/MIRAI) with `git am`.
+- `tools/`: scripts used for map editing and log analysis, and the patrol service file.
+
 ## License
 
 MIT, see [LICENSE](LICENSE). `src/sllidar_ros2` keeps Slamtec's own license.

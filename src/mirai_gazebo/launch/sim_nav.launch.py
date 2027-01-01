@@ -26,7 +26,13 @@ def sim_params(context):
         'z': 0.0,
         'yaw': float(LaunchConfiguration('yaw').perform(context)),
     }
-    out = tempfile.NamedTemporaryFile('w', prefix='mirai_sim_nav2_',
+    bt_dir = os.path.join(get_package_share_directory('mirai_bringup'), 'behavior_trees')
+    bt = params.setdefault('bt_navigator', {}).setdefault('ros__parameters', {})
+    bt['default_nav_to_pose_bt_xml'] = os.path.join(
+        bt_dir, 'mirai_navigate_to_pose_w_replanning_and_recovery.xml')
+    bt['default_nav_through_poses_bt_xml'] = os.path.join(
+        bt_dir, 'mirai_navigate_through_poses_w_replanning_and_recovery.xml')
+    out =tempfile.NamedTemporaryFile('w', prefix='mirai_sim_nav2_',
                                       suffix='.yaml', delete=False)
     yaml.safe_dump(params, out)
     out.close()
@@ -77,7 +83,29 @@ def generate_launch_description():
             'map', default_value=os.path.join(bringup, 'maps', 'mirai_map.yaml')),
         DeclareLaunchArgument(
             'params_file', default_value=os.path.join(bringup, 'config', 'nav2_params.yaml')),
+        DeclareLaunchArgument(
+            'keepout_mask', default_value=os.path.join(bringup, 'maps', 'mirai_keepout.yaml')),
         sim,
         rviz,
+        Node(package='nav2_map_server', executable='map_server',
+             name='filter_mask_server', output='screen',
+             parameters=[{'use_sim_time': True,
+                          'yaml_filename': LaunchConfiguration('keepout_mask'),
+                          'topic_name': '/keepout_filter_mask',
+                          'frame_id': 'map'}]),
+        Node(package='nav2_map_server', executable='costmap_filter_info_server',
+             name='costmap_filter_info_server', output='screen',
+             parameters=[{'use_sim_time': True,
+                          'type': 0,
+                          'filter_info_topic': '/costmap_filter_info',
+                          'mask_topic': '/keepout_filter_mask',
+                          'base': 0.0,
+                          'multiplier': 1.0}]),
+        Node(package='nav2_lifecycle_manager', executable='lifecycle_manager',
+             name='lifecycle_manager_costmap_filters', output='screen',
+             parameters=[{'use_sim_time': True,
+                          'autostart': True,
+                          'node_names': ['filter_mask_server',
+                                         'costmap_filter_info_server']}]),
         TimerAction(period=8.0, actions=[OpaqueFunction(function=sim_params)]),
     ])
