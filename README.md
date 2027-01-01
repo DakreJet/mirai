@@ -154,16 +154,6 @@ Flags: 1/2 L/R stalled, 4 braking, 8 deadman, 16/32 L/R hall-direction fault,
 
 - `miraiCV/`: camera Pi code (people, faces, lanyard). `lanyard.pt` is the trained lanyard model. Packages are in `requirements.txt`; `yolo26n.pt` is the stock Ultralytics model and is not included. Training images: [ID-Cards Segmentation](https://universe.roboflow.com/id-card-detection/id-cards-segmentation/dataset/1) (CC BY 4.0).
 
-## Maps and places are not included
-
-The floor maps, room coordinates and start pose are private, so they were removed.
-To run navigation in your own building:
-
-1. Make a map with `mapping.launch.py` and save it as `src/mirai_bringup/maps/mirai_map.pgm` and `.yaml`.
-2. Draw a no-go mask the same size and save it as `mirai_keepout.pgm` and `.yaml` in the same folder.
-3. Fill in `standby_points.yaml`, `places.yaml` and `initial_pose` in `nav2_params.yaml`.
-4. For the simulator, build the walls with `src/mirai_gazebo/scripts/map_to_world.py`.
-
 ## License
 
 MIT, see [LICENSE](LICENSE). `src/sllidar_ros2` keeps Slamtec's own license.
