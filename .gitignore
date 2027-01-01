@@ -8,3 +8,8 @@ __pycache__/
 firmware/.pio/
 .vscode/
 .claude/
+src/mirai_bringup/maps/*.pgm
+src/mirai_bringup/maps/*.yaml
+src/mirai_gazebo/worlds/mirai_map*
+miraiCV/datasets/
+miraiCV/runs/

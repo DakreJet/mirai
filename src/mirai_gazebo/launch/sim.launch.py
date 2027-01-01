@@ -15,7 +15,7 @@ def generate_launch_description():
     urdf_file = os.path.join(pkg, 'urdf', 'mirai_bot.urdf')
     bridge_file = os.path.join(pkg, 'config', 'bridge.yaml')
     rviz_file = os.path.join(pkg, 'config', 'mirai.rviz')
-    default_world = os.path.join(pkg, 'worlds', 'mirai_map.sdf')
+    default_world = os.path.join(pkg, 'worlds', 'mirai_room.sdf')
 
     with open(urdf_file, 'r') as f:
         robot_description = f.read()
